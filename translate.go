@@ -39,6 +39,7 @@ type Config struct {
 	IntReformat        bool // automatically select new base for formatting int literals
 	KeepFree           bool // do not rewrite free() calls to nil assignments
 	DoNotEdit          bool // generate DO NOT EDIT header comments
+	Comments           bool // preserve C comments outside functions
 }
 
 type TypeHint string
@@ -102,6 +103,7 @@ func Translate(root, fname, out string, env *libs.Env, conf Config) error {
 		Include:          conf.Include,
 		SysInclude:       conf.SysInclude,
 		IgnoreIncludeDir: conf.IgnoreIncludeDir,
+		Comments:         conf.Comments,
 	})
 	if err != nil {
 		return fmt.Errorf("parsing failed: %w", err)
@@ -350,6 +352,25 @@ func (g *translator) translateC(cur string, ast *cc.AST) []CDecl {
 			cd = g.convertFuncDef(d.FunctionDefinition)
 		case cc.ExternalDeclarationDecl:
 			cd = g.convertDecl(d.Declaration)
+			if len(cd) > 0 {
+				comment := declSpecComment(d.Declaration.DeclarationSpecifiers)
+				for list := d.Declaration.InitDeclaratorList; list != nil; list = list.InitDeclaratorList {
+					comment = append(comment, commentTrim(strings.TrimSpace(list.Token.Sep.String()))...)
+					if list.InitDeclarator != nil {
+						comment = append(comment, commentDeclarator(list.InitDeclarator.Declarator)...)
+						comment = append(comment, commentTrim(strings.TrimSpace(list.InitDeclarator.Token.Sep.String()))...)
+					}
+				}
+				comment = append(comment, commentTrim(strings.TrimSpace(d.Declaration.Token.Sep.String()))...)
+				switch c := cd[0].(type) {
+				case *CVarDecl:
+					c.Comment = comment
+				case *CTypeDef:
+					c.Comment = comment
+				case *CFuncDecl:
+					c.Comment = comment
+				}
+			}
 		case cc.ExternalDeclarationEmpty:
 			// TODO
 		default:

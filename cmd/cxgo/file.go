@@ -23,6 +23,7 @@ func init() {
 	fPkg := cmdFile.Flags().StringP("pkg", "p", "main", "package name for a Go file")
 	fExportFields := cmdFile.Flags().Bool("export-fields", false, "export struct fields")
 	fDoNotEdit := cmdFile.Flags().Bool("donotedit", false, "add DO NOT EDIT comment header")
+	fComments := cmdFile.Flags().Bool("comments", false, "Preserve comments outside the  functions")
 	cmdFile.RunE = func(cmd *cobra.Command, args []string) error {
 		if len(args) != 1 {
 			return errors.New("exactly one file must be specified")
@@ -41,6 +42,7 @@ func init() {
 			MaxDecls:         -1,
 			UnexportedFields: !*fExportFields,
 			DoNotEdit:        *fDoNotEdit,
+			Comments:         *fComments,
 		}
 		return cxgo.Translate("", in, filepath.Dir(out), env, fc)
 	}

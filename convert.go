@@ -110,17 +110,77 @@ func (g *translator) convertIdentOn(t types.Type, tok cc.Token) *types.Ident {
 	panic(fmt.Errorf("%#v.%q (%s)", t, tok.Value.String(), tok.Position()))
 }
 
+func declSpecComment(d *cc.DeclarationSpecifiers) []string {
+	if d == nil {
+		return nil
+	}
+	var t cc.Token
+	switch d.Case {
+	case cc.DeclarationSpecifiersStorage:
+		t = d.StorageClassSpecifier.Token
+	case cc.DeclarationSpecifiersTypeSpec:
+		t = d.TypeSpecifier.Token
+	case cc.DeclarationSpecifiersTypeQual:
+		t = d.TypeQualifier.Token
+	case cc.DeclarationSpecifiersFunc:
+		t = d.FunctionSpecifier.Token
+	default:
+		return nil
+	}
+	return commentTrim(strings.TrimSpace(t.Sep.String()))
+}
+
+func commentDeclarator(d *cc.Declarator) []string {
+	if d == nil {
+		return nil
+	}
+	var lines []string
+	for p := d.Pointer; p != nil; p = p.Pointer {
+		lines = append(lines, commentTrim(strings.TrimSpace(p.Token.Sep.String()))...)
+	}
+	lines = append(lines, commentTrim(strings.TrimSpace(d.NameTok().Sep.String()))...)
+	return lines
+}
+
+func commentTrim(comment string) []string {
+	var commentLines []string
+	if strings.HasPrefix(comment, "/*") {
+		comment = strings.TrimPrefix(comment, "/*")
+		comment = strings.TrimSuffix(comment, "*/")
+		for _, line := range strings.Split(comment, "\n") {
+			line = strings.TrimSpace(line)
+			line = strings.TrimPrefix(line, "*")
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			commentLines = append(commentLines, ("// " + line))
+		}
+		return commentLines
+	}
+	for _, line := range strings.Split(comment, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		commentLines = append(commentLines, strings.TrimSpace(line))
+	}
+	return commentLines
+}
+
 func (g *translator) convertFuncDef(d *cc.FunctionDefinition) []CDecl {
 	decl := d.Declarator
 	switch dd := decl.DirectDeclarator; dd.Case {
 	case cc.DirectDeclaratorFuncParam, cc.DirectDeclaratorFuncIdent:
 		sname := decl.Name().String()
+		var comment []string
 		conf := g.idents[sname]
 		ft := g.convertFuncType(conf, decl, decl.Type(), decl.Position())
 		if !g.inCurFile(d) {
 			return nil
 		}
 		name := g.convertIdentWith(sname, ft, decl)
+		comment = declSpecComment(d.DeclarationSpecifiers)
 		return []CDecl{
 			&CFuncDecl{
 				Name: name.Ident,
@@ -130,6 +190,7 @@ func (g *translator) convertFuncDef(d *cc.FunctionDefinition) []CDecl {
 					Start:     d.Position().Offset,
 					StartLine: d.Position().Line,
 				},
+				Comment: comment,
 			},
 		}
 	default:
@@ -444,7 +505,7 @@ func (g *translator) convertDecl(d *cc.Declaration) []CDecl {
 				return und
 			})
 			typ = nt
-			decls = append(decls, &CTypeDef{nt})
+			decls = append(decls, &CTypeDef{Named: nt})
 		} else if d.InitDeclaratorList != nil {
 			hasOtherDecls = true
 		} else if name := enumSpec.Token2; name.Value != 0 {
@@ -452,7 +513,7 @@ func (g *translator) convertDecl(d *cc.Declaration) []CDecl {
 				return g.env.DefIntT()
 			})
 			typ = nt
-			decls = append(decls, &CTypeDef{nt})
+			decls = append(decls, &CTypeDef{Named: nt})
 		}
 		if !hasOtherDecls {
 			decls = append(decls, g.convertEnum(d, typ, enumSpec)...)
@@ -491,7 +552,7 @@ func (g *translator) convertDecl(d *cc.Declaration) []CDecl {
 				panic(fmt.Errorf("declaration of unnamed type: %T", typeSpec))
 			}
 		}
-		decls = append(decls, &CTypeDef{nt})
+		decls = append(decls, &CTypeDef{Named: nt})
 		return decls
 	}
 	var (
@@ -529,7 +590,7 @@ func (g *translator) convertDecl(d *cc.Declaration) []CDecl {
 					// we don't call a *From version of the method here because dd.Type() is an underlying type,
 					// not a typedef type
 					if ok && !strings.HasPrefix(nt.Name().Name, "_cxgo_") {
-						decls = append(decls, &CTypeDef{nt})
+						decls = append(decls, &CTypeDef{Named: nt})
 					}
 					if vt == nil {
 						panic("TODO: typedef of void? " + id.Position().String())
@@ -543,7 +604,7 @@ func (g *translator) convertDecl(d *cc.Declaration) []CDecl {
 						continue
 					}
 				}
-				decls = append(decls, &CTypeDef{nt})
+				decls = append(decls, &CTypeDef{Named: nt})
 				continue
 			}
 			name := g.convertIdentWith(dd.NameTok().String(), vt, dd)
@@ -556,7 +617,7 @@ func (g *translator) convertDecl(d *cc.Declaration) []CDecl {
 			}
 			if !isDecl && !isForward {
 				if nt, ok := typeSpec.(types.Named); ok {
-					decls = append(decls, &CTypeDef{nt})
+					decls = append(decls, &CTypeDef{Named: nt})
 				}
 			}
 			if ft, ok := vt.(*types.FuncType); ok && !isDecl {
