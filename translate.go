@@ -350,6 +350,25 @@ func (g *translator) translateC(cur string, ast *cc.AST) []CDecl {
 			cd = g.convertFuncDef(d.FunctionDefinition)
 		case cc.ExternalDeclarationDecl:
 			cd = g.convertDecl(d.Declaration)
+			if len(cd) > 0 {
+				comment := declSpecComment(d.Declaration.DeclarationSpecifiers)
+				for list := d.Declaration.InitDeclaratorList; list != nil; list = list.InitDeclaratorList {
+					comment = append(comment, commentTrim(strings.TrimSpace(list.Token.Sep.String()))...)
+					if list.InitDeclarator != nil {
+						comment = append(comment, commentDeclarator(list.InitDeclarator.Declarator)...)
+						comment = append(comment, commentTrim(strings.TrimSpace(list.InitDeclarator.Token.Sep.String()))...)
+					}
+				}
+				comment = append(comment, commentTrim(strings.TrimSpace(d.Declaration.Token.Sep.String()))...)
+				switch c := cd[0].(type) {
+				case *CVarDecl:
+					c.Comment = comment
+				case *CTypeDef:
+					c.Comment = comment
+				case *CFuncDecl:
+					c.Comment = comment
+				}
+			}
 		case cc.ExternalDeclarationEmpty:
 			// TODO
 		default:

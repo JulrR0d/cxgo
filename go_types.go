@@ -18,6 +18,17 @@ func ident(name string) *ast.Ident {
 	return &ast.Ident{Name: name}
 }
 
+func commentGroup(lines []string) *ast.CommentGroup {
+	if len(lines) == 0 {
+		return nil
+	}
+	var list []*ast.Comment
+	for _, line := range lines {
+		list = append(list, &ast.Comment{Text: line})
+	}
+	return &ast.CommentGroup{List: list}
+}
+
 func boolLit(v bool) GoExpr {
 	if v {
 		return ident("true")

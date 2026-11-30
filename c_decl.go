@@ -100,8 +100,9 @@ func (d *CVarSpec) Uses() []types.Usage {
 }
 
 type CVarDecl struct {
-	Const  bool
-	Single bool
+	Const   bool
+	Single  bool
+	Comment []string
 	CVarSpec
 }
 
@@ -171,11 +172,13 @@ func (d *CVarDecl) AsDecl() []GoDecl {
 	return []GoDecl{&ast.GenDecl{
 		Tok:   tok,
 		Specs: specs,
+		Doc:   commentGroup(d.Comment),
 	}}
 }
 
 type CTypeDef struct {
 	types.Named
+	Comment []string
 }
 
 func (d *CTypeDef) Visit(v Visitor) {
@@ -203,6 +206,7 @@ func (d *CTypeDef) AsDecl() []GoDecl {
 				Type: d.Underlying().GoType(),
 			},
 		},
+		Doc: commentGroup(d.Comment),
 	})
 	return decls
 }
@@ -213,10 +217,11 @@ func (d *CTypeDef) Uses() []types.Usage {
 }
 
 type CFuncDecl struct {
-	Name  *types.Ident
-	Type  *types.FuncType
-	Body  *BlockStmt
-	Range *Range
+	Name    *types.Ident
+	Type    *types.FuncType
+	Body    *BlockStmt
+	Range   *Range
+	Comment []string
 }
 
 func (d *CFuncDecl) Visit(v Visitor) {
@@ -230,6 +235,7 @@ func (d *CFuncDecl) AsDecl() []GoDecl {
 			Name: d.Name.GoIdent(),
 			Type: d.Type.GoFuncType(),
 			Body: d.Body.GoBlockStmt(),
+			Doc:  commentGroup(d.Comment),
 		},
 	}
 }

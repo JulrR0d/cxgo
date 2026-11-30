@@ -27,6 +27,7 @@ type parseCase struct {
 	skipExp     string
 	skip        bool
 	builtins    bool
+	whiteSpaces bool
 	configFuncs []configFunc
 	envFuncs    []envFunc
 }
@@ -67,6 +68,272 @@ var casesTranslate = []parseCase{
 	{
 		name: "empty",
 		src:  " ",
+	},
+	{
+		name:        "function one line comment",
+		whiteSpaces: true,
+		src: `
+// This is foo function
+int foo() {
+	return 0;
+}
+`,
+		exp: `
+// This is foo function
+func foo() int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "function multiple line comment",
+		whiteSpaces: true,
+		src: `
+/*
+ * This is foo function
+ * Input: int a
+ */
+int foo(int a) {
+	return 0;
+}
+`,
+		exp: `
+// This is foo function
+// Input: int a
+func foo(a int32) int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "global var one line comment",
+		whiteSpaces: true,
+		src: `
+// This is variable a
+int a; 
+int foo() {
+	return 0;
+}
+`,
+		exp: `
+// This is variable a
+var a int32
+
+func foo() int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "global var multiple line comment",
+		whiteSpaces: true,
+		src: `
+/*
+ * This is variable a
+ * This is variable b
+ */
+int a, b; 
+int foo() {
+	return 0;
+}
+`,
+		exp: `
+// This is variable a
+// This is variable b
+var a int32
+var b int32
+
+func foo() int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "typedef one line comment",
+		whiteSpaces: true,
+		src: `
+// Type rename to integer
+typedef int integer;
+int foo() {
+	return 0;
+}
+`,
+		exp: `
+// Type rename to integer
+type integer int32
+
+func foo() int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "typedef multiple line comment",
+		whiteSpaces: true,
+		src: `
+/*
+ * Struct called Test
+ * Attributes: int a
+ */
+typedef struct {
+	int a;
+} Test;
+int foo() {
+	return 0;
+}
+`,
+		exp: `
+// Struct called Test
+// Attributes: int a
+type Test struct {
+	A int32
+}
+
+func foo() int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "comment between declarations",
+		whiteSpaces: true,
+		src: `
+int /* This is a variable*/ a;
+int foo() {
+	return 0;
+}
+`,
+		exp: `
+// This is a variable
+var a int32
+
+func foo() int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "comment before comma",
+		whiteSpaces: true,
+		src: `
+int a /* This is a variable*/, b;
+int foo() {
+	return 0;
+}
+`,
+		exp: `
+// This is a variable
+var a int32
+var b int32
+
+func foo() int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "comment after comma",
+		whiteSpaces: true,
+		src: `
+int a, /* This is a variable*/ b;
+int foo() {
+	return 0;
+}
+`,
+		exp: `
+// This is a variable
+var a int32
+var b int32
+
+func foo() int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "comment before pointer",
+		whiteSpaces: true,
+		src: `
+int /* This is a pointer*/ *p;
+int foo() {
+	return 0;
+}
+`,
+		exp: `
+// This is a pointer
+var p *int32
+
+func foo() int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "comment before semicolon",
+		whiteSpaces: true,
+		src: `
+int a /* This is a variable*/;
+int foo() {
+	return 0;
+}
+`,
+		exp: `
+// This is a variable
+var a int32
+
+func foo() int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "comment before initializer",
+		whiteSpaces: true,
+		src: `
+int a /* This is a variable*/ = 1;
+int foo() {
+	return 0;
+}
+`,
+		exp: `
+// This is a variable
+var a int32 = 1
+
+func foo() int32 {
+	return 0
+}
+`,
+	},
+	{
+		name:        "prototype comment",
+		whiteSpaces: true,
+		src: `
+// proto
+int foo();
+`,
+		exp: `
+// proto
+func foo() int32
+`,
+	},
+	{
+		name:        "trailing comment",
+		whiteSpaces: true,
+		src: `
+int foo() { // This is foo function
+	return 0;
+}
+`,
+		exp: `
+func foo() int32 { // This is foo function
+	return 0
+}
+`,
+		skipExp: `
+func foo() int32 {
+	return 0
+}
+`,
 	},
 	{
 		name: "push defines",
@@ -997,9 +1264,10 @@ func runTestTranslateCase(t *testing.T, c parseCase) {
 	}
 	env := libs.NewEnv(econf)
 	ast, err := ParseSource(env, ParseConfig{
-		WorkDir:    "",
-		Predefines: c.builtins,
-		Sources:    srcs,
+		WorkDir:            "",
+		Predefines:         c.builtins,
+		Sources:            srcs,
+		PreserveWhiteSpace: c.whiteSpaces,
 	})
 	if c.skip {
 		t.SkipNow()

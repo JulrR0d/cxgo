@@ -79,12 +79,13 @@ type Define struct {
 }
 
 type ParseConfig struct {
-	WorkDir     string
-	Includes    []string
-	SysIncludes []string
-	Predefines  bool
-	Define      []Define
-	Sources     []cc.Source
+	WorkDir            string
+	Includes           []string
+	SysIncludes        []string
+	Predefines         bool
+	Define             []Define
+	Sources            []cc.Source
+	PreserveWhiteSpace bool
 }
 
 func newCCConfigs(env *libs.Env, c ParseConfig) (*cc.Config, []string, []string, []cc.Source) {
@@ -110,8 +111,9 @@ func newCCConfigs(env *libs.Env, c ParseConfig) (*cc.Config, []string, []string,
 	sysIncludes := addIncludeOverridePath(c.SysIncludes)
 	cconf := &cc.Config{
 		Config3: cc.Config3{
-			WorkingDir: c.WorkDir,
-			Filesystem: cc.Overlay(cc.LocalFS(), newIncludeFS(env)),
+			WorkingDir:         c.WorkDir,
+			Filesystem:         cc.Overlay(cc.LocalFS(), newIncludeFS(env)),
+			PreserveWhiteSpace: c.PreserveWhiteSpace,
 		},
 		ABI: libcc.NewABI(env.Env),
 		PragmaHandler: func(p cc.Pragma, toks []cc.Token) {
