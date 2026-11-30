@@ -20,6 +20,7 @@ type SourceConfig struct {
 	Include          []string
 	SysInclude       []string
 	IgnoreIncludeDir bool
+	Comments         bool
 }
 
 func Parse(c *libs.Env, root, fname string, sconf SourceConfig) (*cc.AST, error) {
@@ -55,12 +56,13 @@ func Parse(c *libs.Env, root, fname string, sconf SourceConfig) (*cc.AST, error)
 		"@",
 	)
 	return ParseSource(c, ParseConfig{
-		Sources:     srcs,
-		WorkDir:     path,
-		Includes:    inc,
-		SysIncludes: sys,
-		Predefines:  true,
-		Define:      sconf.Define,
+		Sources:             srcs,
+		WorkDir:             path,
+		Includes:            inc,
+		SysIncludes:         sys,
+		Predefines:          true,
+		Define:              sconf.Define,
+		PreserveWhiteSpace: sconf.Comments,
 	})
 }
 

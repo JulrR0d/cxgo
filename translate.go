@@ -39,6 +39,7 @@ type Config struct {
 	IntReformat        bool // automatically select new base for formatting int literals
 	KeepFree           bool // do not rewrite free() calls to nil assignments
 	DoNotEdit          bool // generate DO NOT EDIT header comments
+	Comments           bool // preserve C comments outside functions
 }
 
 type TypeHint string
@@ -102,6 +103,7 @@ func Translate(root, fname, out string, env *libs.Env, conf Config) error {
 		Include:          conf.Include,
 		SysInclude:       conf.SysInclude,
 		IgnoreIncludeDir: conf.IgnoreIncludeDir,
+		Comments:         conf.Comments,
 	})
 	if err != nil {
 		return fmt.Errorf("parsing failed: %w", err)
