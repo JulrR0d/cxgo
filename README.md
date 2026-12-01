@@ -57,6 +57,14 @@ The fastest way to try it is:
 cxgo file main.c
 ```
 
+The option to preserve comments is turned off by default. If you want to preserve the comments from the original file in top-level function definitions and prototypes, global variables, and typedefs, use the flag `--comments`, in the form:
+
+```bash
+cxgo file --comments main.c
+```
+It also converts the "/* */" comment format to multiple "//" lines.
+
+
 For more details, check our [examples](./examples/README.md) section.
 
 It will guide you through basic usage patterns as well as a more advanced ones (on real-world projects).
